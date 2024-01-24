@@ -1,0 +1,249 @@
+Este microservicio cubre los requisitos de dos servicios que ofrece.
+
+## Reviews
+
+1. *Gestión de reseñas*: Este microservicio debe gestionar las CRUD (creación, lectura, actualización y borrado) de reseñas.
+```javascript
+router.get('/:id', async (req, res) => {
+    console.log("El id es: "+req.params.id);
+    let review;
+    try {
+        review = await Review.findById(req.params.id);
+    } catch (error) {
+        return res.status(404).send("Reseña no encontrada");
+    }
+    
+    if (!review) {
+        return res.status(404).send('Reseña no encontrada');
+    }
+
+    res.status(200).send(review);
+});
+
+router.put('/:id', async (req, res) => {
+  let decodedToken: IUser = await getPayloadFromToken(
+    getTokenFromRequest(req) ?? ''
+  )
+  const username: string = decodedToken.username
+  // Validar la existencia del curso
+  if (req.body.course && !mongoose.isValidObjectId(req.body.course)) {
+    return res.status(400).send('ID de curso no válido');
+  }
+
+  // Validar la existencia del creador (usuario)
+  if (req.body.creator && !mongoose.isValidObjectId(req.body.creator)) {
+    return res.status(400).send('ID de usuario no válido');
+  }
+
+  // Validar la existencia del material
+  if (req.body.material && !mongoose.isValidObjectId(req.body.material)) {
+    return res.status(400).send('ID de material no válido');
+  }
+    let review
+    try {
+      review = await Review.findById(req.params.id);
+    }
+    catch (error) {
+      return res.status(404).send("Reseña no encontrada")
+    }
+    if (!review) {
+    return res.status(404).send('Reseña no encontrada');
+    }
+
+    // Actualizar las propiedades según lo que venga en el cuerpo de la solicitud
+
+    review.set({
+      title: req.body.title, 
+      description: req.body.description, 
+      score: req.body.score,
+      course: req.body.course,
+      material: req.body.material,
+      creator: username
+    });
+    await review.save();
+    const courseId = req.body.course;
+    const course = await Course.findById(courseId);
+    if (course) {
+      const reviews = await Review.find({ course : courseId })
+
+      let total_rating = 0
+      let total_reviews = 0
+      for (let review of reviews) {
+          total_rating += review.rating
+          total_reviews += 1
+      }
+      if (total_reviews > 0) {
+        course.score = total_rating / total_reviews;
+      }
+      await course.save();
+    }
+
+    res.status(201).send(review);
+});
+
+router.delete('/remove/:id', async (req, res) => {
+  let review
+  try {
+    review = await Review.findById(req.params.id);
+  }
+  catch (error) {
+    return res.status(404).send('Reseña no encontrada');
+  }
+  if (!review) {
+    return res.status(404).send('Reseña no encontrada');
+  }
+
+  await review.deleteOne();
+  res.status(204).send();
+});
+
+router.post('/new', async (req, res) => {
+    try {
+        let decodedToken: IUser = await getPayloadFromToken(
+            getTokenFromRequest(req) ?? ''
+        );
+        const username: string = decodedToken.username;
+
+        // Verificar que el cuerpo de la solicitud no esté vacío
+        if (!req.body || Object.keys(req.body).length === 0) {
+            return res
+                .status(400)
+                .send('Cuerpo de solicitud vacío o sin campos requeridos');
+        }
+
+        // Validar la existencia del curso
+        if (
+            req.body.type === 'COURSE' &&
+            req.body.course &&
+            !mongoose.isValidObjectId(req.body.course)
+        ) {
+            return res.status(400).send('ID de curso no válido');
+        }
+
+        // Validar la existencia del creador (usuario)
+        if (req.body.creator === null || req.body.creator === '') {
+            return res.status(400).send('ID de usuario no válido');
+        }
+
+        // Validar la existencia del material
+        if (
+            req.body.type === 'MATERIAL' &&
+            req.body.material &&
+            !mongoose.isValidObjectId(req.body.material)
+        ) {
+            return res.status(400).send('ID de material no válido');
+        }
+
+        // Si todas las validaciones son exitosas, construir y guardar la revisión
+        const review = Review.build({
+            type: req.body.type,
+            user: req.body.user,
+            title: req.body.title,
+            description: req.body.description,
+            rating: req.body.rating,
+            course: req.body.course,
+            material: req.body.material,
+            creator: username,
+        });
+        await review.save();
+
+        if (req.body.type === 'COURSE') {
+            const courseId = req.body.course;
+            const course = await Course.findById(courseId);
+            if (course) {
+                const reviews = await Review.find({ course: courseId });
+
+                let total_rating = 0;
+                let total_reviews = 0;
+                for (let review of reviews) {
+                    total_rating += review.rating;
+                    total_reviews += 1;
+                }
+                if (total_reviews > 0) {
+                    course.score = total_rating / total_reviews;
+                }
+                await course.save();
+            }
+        }
+
+        res.status(201).send(review);
+    } catch (error) {
+        console.error(error);
+        res.status(500).send('Error al crear la revisión');
+    }
+});
+```
+2. *Asociación de reseñas*: Cada reseña debe estar vinculada a un curso o a un usuario. Únicamente en backend, una reseña también puede estar asociada a un material. La media de las evaluaciones de todas las reseñas determina la puntuación de un curso o usuario.
+```javascript
+router.get('/course/:courseId', async (req, res) => {
+  try {
+      console.log('Populating DB...');
+      const reviews = await Review.find({ course: req.params.courseId });
+      res.status(200).send(reviews);
+  } catch (error) {
+      console.error(error);
+      res.status(500).send('Error al obtener las reseñas por curso');
+  }
+});
+
+router.get('/user/:username', async (req, res) => {
+  try {
+      const reviews = await Review.find({ user: req.params.username });
+      res.status(200).send(reviews);
+  } catch (error) {
+      console.error(error);
+      res.status(500).send('Error al obtener las reseñas por usuario');
+  }
+});
+
+router.get('/creator/:username', async (req, res) => {
+  try {
+      const reviews = await Review.find({ creator: req.params.username });
+      res.status(200).send(reviews);
+  } catch (error) {
+      console.error(error);
+      res.status(500).send('Error al obtener las reseñas por creador');
+  }
+});
+```
+3. *Listado de reseñas*: Todas las reseñas asociadas a un curso o usuario deben ser accesibles y visibles en el frontend.
+```javascript
+router.get('/', async (req, res) => {
+try {
+    const reviews = await Review.find({});
+    res.status(200).send(reviews);
+} catch (error) {
+    console.error(error);
+    res.status(500).send('Error al obtener las reseñas');
+}
+});
+```
+4. *Actualizar puntuación media de un curso*: Los cursos muestran varias veces su puntuación, por lo que su implementación se ha hecho a conciencia en esta parte del microservicio.
+Este código puede encontrarse en varias CRUD de este microservicio.
+```javascript
+if (course) {
+      const reviews = await Review.find({ course : courseId })
+
+      let total_rating = 0
+      let total_reviews = 0
+      for (let review of reviews) {
+          total_rating += review.rating
+          total_reviews += 1
+      }
+      if (total_reviews > 0) {
+        course.score = total_rating / total_reviews;
+      }
+      await course.save();
+    }
+```
+
+## Courses
+
+1. *Gestión de cursos*: Este microservicio debe gestionar las CRUD (creación, lectura, actualización y borrado) de cursos.
+2. *Listado de cursos*: Los cursos se listan de distintas formas en 4 situaciones:
+   1. Mejores cursos: Mostrados en la landing page, previo a la autenticación.
+   2. Cursos por categoría: Para cada categoría posible, muestra la cantidad de cursos de cada una en la landing page, previo a la autenticación.
+   3. Listado de cursos no accesibles: Los cursos no accesibles por el usuario deben ser visibles en la pestaña "Home". Un curso no es accesible si el usuario no ha comprado el curso, si el curso no es gratuito o si el usuario no ha creado el curso.
+   4. Listado de cursos accesibles: Estos cursos estarán disponibles en la pestaña "My Courses". 
+3. *Accesibilidad a un curso*: Este microservicio gestiona el acceso a los cursos. Recibe mensajes a través de Rabbitmq del microservicio de pagos para determinar qué usuario tiene acceso a qué curso.
+4. *Correlación de cada curso con cada clase o material*: Este microservicio se comunica con learning para asegurar la coherencia de los cursos con las clases y materiales, donde cada curso tiene una serie de clases y materiales asociados, y tanto este microservicio como el de learning necesitan asegurarse de que estas asociaciones son correctas.
