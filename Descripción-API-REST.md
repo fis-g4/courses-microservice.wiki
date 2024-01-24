@@ -63,7 +63,7 @@ Nuestro microservicio implementa dos servicios que funcionan como un sistema mon
             200: Reseñas creadas por el usuario recuperadas exitosamente.
             500: Error interno del servidor.
 
-Estos endpoints se utilizan para realizar operaciones CRUD (Crear, Leer, Actualizar, Eliminar) en reseñas, y también para obtener reseñas específicas o filtradas por curso, usuario o creador
+Estos endpoints se utilizan para realizar operaciones CRUD (Crear, Leer, Actualizar, Eliminar) en reseñas, y también para obtener reseñas específicas o filtradas por curso, usuario o creador.
 
 ## Courses
 
