@@ -240,10 +240,404 @@ if (course) {
 ## Courses
 
 1. *Gestión de cursos*: Este microservicio debe gestionar las CRUD (creación, lectura, actualización y borrado) de cursos.
+```javascript
+router.get('/:courseId', async (req: Request, res: Response) => {
+    let decodedToken: IUser = await getPayloadFromToken(
+        getTokenFromRequest(req) ?? ''
+    )
+    const username: string = decodedToken.username
+
+    const firstName: string = decodedToken.firstName
+    const lastName: string = decodedToken.lastName
+    const profilePicture: string = decodedToken.profilePicture
+    
+    const materializedView = await MaterializedView.findOne({ username : username })
+    if (materializedView) {
+      materializedView.username = username;
+      materializedView.firstName = firstName;
+      materializedView.lastName = lastName;
+      materializedView.profilePicture = profilePicture;
+      
+      await materializedView.save();
+    }
+    else {
+      const newMaterializedView = MaterializedView.build({
+        firstName: firstName,
+        lastName: lastName,
+        username: username,
+        profilePicture: profilePicture,
+      });
+  
+      await newMaterializedView.save()
+    }
+
+    const courseId = req.params.courseId;
+    let course
+    try {
+      course = await Course.findById(courseId)
+    }
+    catch (error) {
+      return res.status(404).send("Course couldn't be found")
+    }
+    if (course)
+      return res.status(200).json(course)
+    else
+      return res.status(404).json({ error: 'Course not found' });
+})
+
+router.post('/new', async (req: Request, res: Response) => {
+  let decodedToken: IUser = await getPayloadFromToken(
+    getTokenFromRequest(req) ?? ''
+  )
+  const username: string = decodedToken.username
+
+  const firstName: string = decodedToken.firstName
+  const lastName: string = decodedToken.lastName
+  const profilePicture: string = decodedToken.profilePicture
+
+  const materializedView = await MaterializedView.findOne({ username : username })
+  if (materializedView) {
+    materializedView.username = username;
+    materializedView.firstName = firstName;
+    materializedView.lastName = lastName;
+    materializedView.profilePicture = profilePicture;
+
+    await materializedView.save();
+  }
+  else {
+    const newMaterializedView = MaterializedView.build({
+      firstName: firstName,
+      lastName: lastName,
+      username: username,
+      profilePicture: profilePicture,
+    });
+
+    await newMaterializedView.save()
+  }
+
+  const { name, description, price, categories, language }: CourseFormInputs = req.body
+
+  const course = Course.build({
+    name: name, 
+    description: description, 
+    price: price,
+    categories: categories,
+    language: language,
+    creator: username,
+    score: 3,
+    access: [],
+    classes: [],
+    materials: [],
+  });
+
+  await course.save();
+
+  return res.status(201).send('Course created!')
+})
+
+router.put('/:courseId', async (req: Request, res: Response) => {
+  let decodedToken: IUser = await getPayloadFromToken(
+    getTokenFromRequest(req) ?? ''
+  )
+  const username: string = decodedToken.username
+
+  const firstName: string = decodedToken.firstName
+  const lastName: string = decodedToken.lastName
+  const profilePicture: string = decodedToken.profilePicture
+
+  const materializedView = await MaterializedView.findOne({ username : username })
+  if (materializedView) {
+    materializedView.username = username;
+    materializedView.firstName = firstName;
+    materializedView.lastName = lastName;
+    materializedView.profilePicture = profilePicture;
+    
+    await materializedView.save();
+  }
+  else {
+    const newMaterializedView = MaterializedView.build({
+      firstName: firstName,
+      lastName: lastName,
+      username: username,
+      profilePicture: profilePicture,
+    });
+
+    await newMaterializedView.save()
+  }
+
+  const { name, description, price, categories, language }: CourseFormInputs = req.body
+  const courseId = req.params.courseId;
+
+  let course
+  try {
+    course = await Course.findById(courseId)
+  }
+  catch (error) {
+    return res.status(404).send("Course couldn't be found")
+  }
+  if (course) {
+    course.name = name;
+    course.description = description;
+    course.price = price;
+    course.categories = categories;
+    course.language = language;
+    course.creator = username;
+
+    await course.save();
+
+    return res.status(201).json(course)
+  }
+  else {
+    return res.status(404).json(course)
+  }
+})
+
+router.delete('/:courseId', async (req: Request, res: Response) => {
+  let decodedToken: IUser = await getPayloadFromToken(
+    getTokenFromRequest(req) ?? ''
+  )
+  const username: string = decodedToken.username
+
+  const firstName: string = decodedToken.firstName
+  const lastName: string = decodedToken.lastName
+  const profilePicture: string = decodedToken.profilePicture
+
+  const materializedView = await MaterializedView.findOne({ username : username })
+  if (materializedView) {
+    materializedView.username = username;
+    materializedView.firstName = firstName;
+    materializedView.lastName = lastName;
+    materializedView.profilePicture = profilePicture;
+    
+    await materializedView.save();
+  }
+  else {
+    const newMaterializedView = MaterializedView.build({
+      firstName: firstName,
+      lastName: lastName,
+      username: username,
+      profilePicture: profilePicture,
+    });
+
+    await newMaterializedView.save()
+  }
+
+  const courseId = req.params.courseId;
+  
+  let course
+  try {
+    course = await Course.findById(courseId)
+  }
+  catch (error) {
+    return res.status(404).send("Course couldn't be found")
+  }
+
+  let classIds: string[] = []
+  let materialIds: string[] = []
+
+  if (course) {
+      classIds = course.classes
+      materialIds = course.materials
+  }
+
+  const data = {
+      courseId,
+      classIds,
+      materialIds,
+  }
+
+  await sendMessage(
+      'learning-microservice',
+      'notificationDeleteCourse',
+      process.env.API_KEY ?? '',
+      JSON.stringify(data)
+  )
+
+  await Course.deleteOne({ _id : courseId })
+
+  return res.status(200).send("Course deleted!")
+})
+```
 2. *Listado de cursos*: Los cursos se listan de distintas formas en 4 situaciones:
    1. Mejores cursos: Mostrados en la landing page, previo a la autenticación.
    2. Cursos por categoría: Para cada categoría posible, muestra la cantidad de cursos de cada una en la landing page, previo a la autenticación.
    3. Listado de cursos no accesibles: Los cursos no accesibles por el usuario deben ser visibles en la pestaña "Home". Un curso no es accesible si el usuario no ha comprado el curso, si el curso no es gratuito o si el usuario no ha creado el curso.
    4. Listado de cursos accesibles: Estos cursos estarán disponibles en la pestaña "My Courses". 
+```javascript
+router.get('/best', async (req: Request, res: Response) => {
+  const courses = await Course.find().sort({ score: -1 }).limit(6);
+
+    const modifiedCourses = await Promise.all(
+      courses.map(async (course) => {
+        const user = await MaterializedView.findOne({ username: course.creator });
+        if (user) {
+          return {
+            ...course.toObject(),
+            creator: user.firstName + ' ' + user.lastName,
+          };
+        } else {
+          return {
+            course,
+          };
+        }
+      })
+    );
+
+    return res.status(200).json(modifiedCourses);
+})
+
+router.get('/categories', async (req: Request, res: Response) => {
+  
+  const courses = await Course.find({});
+
+  // Create an empty dictionary to store category counts
+  const categoryCounts: { [key: string]: number } = {};
+
+  // Iterate through each course
+  courses.forEach((course) => {
+    // Iterate through each category in the course
+    course.categories.forEach((category) => {
+      // Update the count in the dictionary
+      categoryCounts[category] = (categoryCounts[category] || 0) + 1;
+    });
+  });
+
+  return res.status(200).json(categoryCounts);
+})
+
+router.get('/list', async (req: Request, res: Response) => {
+  let decodedToken: IUser = await getPayloadFromToken(
+    getTokenFromRequest(req) ?? ''
+  )
+  const username: string = decodedToken.username
+  const firstName: string = decodedToken.firstName
+  const lastName: string = decodedToken.lastName
+  const profilePicture: string = decodedToken.profilePicture
+
+  const materializedView = await MaterializedView.findOne({ username : username })
+  if (materializedView) {
+    materializedView.username = username;
+    materializedView.firstName = firstName;
+    materializedView.lastName = lastName;
+    materializedView.profilePicture = profilePicture;
+    
+    await materializedView.save();
+  }
+  else {
+    const newMaterializedView = MaterializedView.build({
+      firstName: firstName,
+      lastName: lastName,
+      username: username,
+      profilePicture: profilePicture,
+    });
+
+    await newMaterializedView.save()
+  }
+
+  let filters: { [key: string]: any } = {};
+
+  // Loop through query parameters
+  Object.keys(req.query).forEach((key) => {
+      if (key === 'categories' || key === 'otherListAttribute') {
+        // @ts-ignore
+        filters[key] = { $all: Array.isArray(req.query[key]) ? req.query[key].split(" ") : req.query[key].split(" ") };
+      } else if (key === 'textQuery' || key === 'otherTypeQuery') {
+        filters.$or = [
+          // @ts-ignore
+          { name: { $regex: new RegExp(req.query[key], 'i') } },
+          // @ts-ignore
+          { description: { $regex: new RegExp(req.query[key], 'i') } },
+        ]
+      }
+      else {
+        // If it's a single value attribute, directly assign the value
+        filters[key] = req.query[key];
+      }
+  });
+
+  const courses = await Course.find(filters);
+
+  return res.status(200).json(courses);
+})
+```
 3. *Accesibilidad a un curso*: Este microservicio gestiona el acceso a los cursos. Recibe mensajes a través de Rabbitmq del microservicio de pagos para determinar qué usuario tiene acceso a qué curso.
+```javascript
+if (operationId === 'publishNewCourseAccess') {
+        const username = messageContent.username
+        const courseId = messageContent.courseId
+
+        const course = await Course.findById(courseId)
+        if (course) {
+            if (!course.access.includes(username)) {
+                course.access.push(username)
+                await course.save()
+            }
+        }
+}
+```
 4. *Correlación de cada curso con cada clase o material*: Este microservicio se comunica con learning para asegurar la coherencia de los cursos con las clases y materiales, donde cada curso tiene una serie de clases y materiales asociados, y tanto este microservicio como el de learning necesitan asegurarse de que estas asociaciones son correctas.
+```javascript
+if (operationId === 'responseAppClassesAndMaterials') {
+        const courseId = messageContent.courseId
+        const classes = messageContent.classIds
+        const materials = messageContent.materialIds
+        
+        await redisClient.set(courseId + " classes", classes, { EX: FIVE_HOURS })
+        await redisClient.set(courseId + " materials", materials, { EX: FIVE_HOURS })
+} else if (operationId === 'notificationNewClass') {
+        const classId = messageContent.classId
+        const courseId = messageContent.courseId
+
+        const course = await Course.findById(courseId)
+        if (course) {
+            if (!course.classes.includes(classId)) {
+                course.classes.push(classId)
+                await course.save()
+            }
+        }
+    } else if (operationId === 'notificationDeleteClass') {
+        const classId = messageContent.classId
+        const courseId = messageContent.courseId
+
+        const course = await Course.findById(courseId)
+        if (course) {
+            if (!course.classes.includes(classId)) {
+                course.classes.filter(item => item != classId)
+                await course.save()
+            }
+        }
+    } else if (operationId === 'notificationAssociateMaterial') {
+        const materialId = messageContent.materialId
+        const courseId = messageContent.courseId
+
+        const course = await Course.findById(courseId)
+        if (course) {
+            if (!course.materials.includes(materialId)) {
+                course.materials.push(materialId)
+                await course.save()
+            }
+        }
+    } else if (operationId === 'notificationDisassociateMaterial') {
+        const materialId = messageContent.materialId
+        const courseId = messageContent.courseId
+
+        const course = await Course.findById(courseId)
+        if (course) {
+            if (!course.materials.includes(materialId)) {
+                course.materials.filter(item => item != materialId)
+                await course.save()
+            }
+        }
+    }
+}
+router.delete('/:courseId', async (req: Request, res: Response) => {
+...
+  await sendMessage(
+      'learning-microservice',
+      'notificationDeleteCourse',
+      process.env.API_KEY ?? '',
+      JSON.stringify(data)
+  )
+...
+}
+```
