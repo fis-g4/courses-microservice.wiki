@@ -4,7 +4,7 @@ La aplicación que nuestro grupo busca crear es una plataforma de cursos para fo
 
 Nuestra aplicación necesita usuarios, cursos, que a su vez tienen clases y materiales, y un sistema de pago. Para completar nuestro proyecto, decidimos añadir funcionalidades de mensajería entre usuarios y reseñas que pueden aplicarse a docentes, cursos y materiales. 
 
-Este microservicio aspira a **10 puntos**.
+Este microservicio aspira a **9 puntos**.
 
 Desde el punto de vista de despliegue, este repositorio cubre únicamente un microservicio, pero realmente son dos microservicios unificados en uno. El motivo por el que se hizo de esta forma es para que pudiéramos desplegar los microservicios sin sobrecargar los servidores de despliegue dentro de nuestro limitado presupuesto de maniobra.
 
